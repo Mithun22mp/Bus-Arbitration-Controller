@@ -1,0 +1,12 @@
+
+# Simulation output files
+*.vvp
+*.vcd
+*.fst
+
+# Temporary files
+*.log
+*.out
+
+# VS Code settings
+.vscode/
