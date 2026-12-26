@@ -10,6 +10,9 @@ module bus_arbiter_tb;
     wire busy;
 
     integer passed;
+    integer owner;
+    integer next_owner;
+    integer cycle;
 
     bus_arbiter uut (
         .clk(clk),
@@ -28,30 +31,20 @@ module bus_arbiter_tb;
         begin
             #1;
 
-            if (grant !== expected_grant || busy !== expected_busy) begin
+            if (grant !== expected_grant ||
+                busy !== expected_busy) begin
+
                 $display("FAIL: req=%b grant=%b busy=%b expected=%b expected_busy=%b",
-                         req, grant, busy, expected_grant, expected_busy);
-                $fatal(1);
+                         req, grant, busy,
+                         expected_grant, expected_busy);
+
+                $fatal(1, "Verification failed");
             end
             else begin
                 passed = passed + 1;
                 $display("PASS %0d: req=%b grant=%b busy=%b",
                          passed, req, grant, busy);
             end
-        end
-    endtask
-
-    task apply_request;
-        input [3:0] request_value;
-        input [3:0] expected_grant;
-        input expected_busy;
-
-        begin
-            @(negedge clk);
-            req = request_value;
-
-            @(posedge clk);
-            check(expected_grant, expected_busy);
         end
     endtask
 
@@ -65,51 +58,61 @@ module bus_arbiter_tb;
         req = 0;
         passed = 0;
 
-        // Reset controller.
+        // Test 1: Reset state.
         #12;
+        check(4'b0000, 1'b0);
         rst = 0;
 
-        // Test 1: Device 0 gets initial priority.
-        apply_request(4'b1111, 4'b0001, 1'b1);
-
-        // Test 2: Current owner retains the bus.
-        apply_request(4'b1111, 4'b0001, 1'b1);
-
-        // Test 3: Device 0 releases the bus.
-        apply_request(4'b1110, 4'b0000, 1'b0);
-
-        // Test 4: Device 1 gets next priority.
-        apply_request(4'b1110, 4'b0010, 1'b1);
-
-        // Test 5: Device 1 releases the bus.
-        apply_request(4'b1100, 4'b0000, 1'b0);
-
-        // Test 6: Device 2 gets next priority.
-        apply_request(4'b1100, 4'b0100, 1'b1);
-
-        // Test 7: Device 2 releases the bus.
-        apply_request(4'b1000, 4'b0000, 1'b0);
-
-        // Test 8: Device 3 gets next priority.
-        apply_request(4'b1000, 4'b1000, 1'b1);
-
-        // Test 9: Device 3 releases the bus.
-        apply_request(4'b0000, 4'b0000, 1'b0);
-
-        // Test 10: Priority wraps around to Device 0.
-        apply_request(4'b1111, 4'b0001, 1'b1);
-
-        // Test 11: Asynchronous reset during active grant.
+        // Test 2: Initial priority goes to Device 0.
         @(negedge clk);
+        req = 4'b1111;
+
+        @(posedge clk);
+        check(4'b0001, 1'b1);
+
+        // Test 3: Current owner retains the bus.
+        @(negedge clk);
+        req = 4'b1111;
+
+        @(posedge clk);
+        check(4'b0001, 1'b1);
+
+        // Tests 4-27: Twelve consecutive fair
+        // arbitration transfers.
+        owner = 0;
+
+        for (cycle = 1; cycle <= 12; cycle = cycle + 1) begin
+
+            next_owner = (owner + 1) % 4;
+
+            // Release the current owner.
+            @(negedge clk);
+            req = ~(4'b0001 << owner);
+
+            @(posedge clk);
+            check(4'b0000, 1'b0);
+
+            // The next eligible device gets the bus.
+            @(posedge clk);
+            check(4'b0001 << next_owner, 1'b1);
+
+            $display("ROUND %0d: Device %0d received the bus",
+                     cycle, next_owner);
+
+            owner = next_owner;
+        end
+
+        // Test 28: Asynchronous reset during an active grant.
+        #2;
         rst = 1;
         #1;
         check(4'b0000, 1'b0);
 
-        @(negedge clk);
-        rst = 0;
         req = 0;
+        rst = 0;
 
         $display("--------------------------------");
+        $display("ROUND-ROBIN FAIRNESS VERIFICATION");
         $display("ALL %0d TESTS PASSED", passed);
         $display("--------------------------------");
 
