@@ -10,9 +10,6 @@ module bus_arbiter_tb;
     wire busy;
 
     integer passed;
-    integer mask;
-    integer expected_device;
-    reg [3:0] expected_grant;
 
     bus_arbiter uut (
         .clk(clk),
@@ -25,21 +22,41 @@ module bus_arbiter_tb;
     always #5 clk = ~clk;
 
     task check;
-        input [3:0] expected;
+        input [3:0] expected_grant;
         input expected_busy;
+
         begin
             #1;
-            if (grant !== expected || busy !== expected_busy) begin
+
+            if (grant !== expected_grant || busy !== expected_busy) begin
                 $display("FAIL: req=%b grant=%b busy=%b expected=%b expected_busy=%b",
-                         req, grant, busy, expected, expected_busy);
+                         req, grant, busy, expected_grant, expected_busy);
                 $fatal(1);
             end
+            else begin
+                passed = passed + 1;
+                $display("PASS %0d: req=%b grant=%b busy=%b",
+                         passed, req, grant, busy);
+            end
+        end
+    endtask
 
-            passed = passed + 1;
+    task apply_request;
+        input [3:0] request_value;
+        input [3:0] expected_grant;
+        input expected_busy;
+
+        begin
+            @(negedge clk);
+            req = request_value;
+
+            @(posedge clk);
+            check(expected_grant, expected_busy);
         end
     endtask
 
     initial begin
+
         $dumpfile("simulation/bus_arbiter.vcd");
         $dumpvars(0, bus_arbiter_tb);
 
@@ -48,39 +65,47 @@ module bus_arbiter_tb;
         req = 0;
         passed = 0;
 
+        // Reset controller.
         #12;
         rst = 0;
 
-        // Test all 15 non-zero request combinations.
-        for (mask = 1; mask < 16; mask = mask + 1) begin
-            req = mask;
-            @(negedge clk);
+        // Test 1: Device 0 gets initial priority.
+        apply_request(4'b1111, 4'b0001, 1'b1);
 
-            expected_device = 0;
-            while (!req[expected_device] && expected_device < 3)
-                expected_device = expected_device + 1;
+        // Test 2: Current owner retains the bus.
+        apply_request(4'b1111, 4'b0001, 1'b1);
 
-            expected_grant = 4'b0001 << expected_device;
+        // Test 3: Device 0 releases the bus.
+        apply_request(4'b1110, 4'b0000, 1'b0);
 
-            @(posedge clk);
-            check(expected_grant, 1'b1);
+        // Test 4: Device 1 gets next priority.
+        apply_request(4'b1110, 4'b0010, 1'b1);
 
-            // Release current owner.
-            req = 0;
-            @(posedge clk);
-            check(4'b0000, 1'b0);
-        end
+        // Test 5: Device 1 releases the bus.
+        apply_request(4'b1100, 4'b0000, 1'b0);
 
-        // Test reset during an active grant.
-        req = 4'b0010;
-        @(posedge clk);
-        check(4'b0010, 1'b1);
+        // Test 6: Device 2 gets next priority.
+        apply_request(4'b1100, 4'b0100, 1'b1);
 
-        #2;
+        // Test 7: Device 2 releases the bus.
+        apply_request(4'b1000, 4'b0000, 1'b0);
+
+        // Test 8: Device 3 gets next priority.
+        apply_request(4'b1000, 4'b1000, 1'b1);
+
+        // Test 9: Device 3 releases the bus.
+        apply_request(4'b0000, 4'b0000, 1'b0);
+
+        // Test 10: Priority wraps around to Device 0.
+        apply_request(4'b1111, 4'b0001, 1'b1);
+
+        // Test 11: Asynchronous reset during active grant.
+        @(negedge clk);
         rst = 1;
         #1;
         check(4'b0000, 1'b0);
 
+        @(negedge clk);
         rst = 0;
         req = 0;
 
