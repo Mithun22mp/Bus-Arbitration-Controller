@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-module bus_arbiter (
+module round_robin_arbiter (
     input wire clk,
     input wire rst,
     input wire [3:0] req,

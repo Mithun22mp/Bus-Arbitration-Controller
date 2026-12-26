@@ -14,7 +14,7 @@ module round_robin_exhaustive_tb;
 
     reg [3:0] expected;
 
-    bus_arbiter uut (
+    round_robin_arbiter uut (
         .clk(clk),
         .rst(rst),
         .req(req),

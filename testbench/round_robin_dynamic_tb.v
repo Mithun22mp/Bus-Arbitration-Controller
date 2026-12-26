@@ -11,7 +11,7 @@ module round_robin_dynamic_tb;
 
     integer passed;
 
-    bus_arbiter uut (
+    round_robin_arbiter uut (
         .clk(clk),
         .rst(rst),
         .req(req),

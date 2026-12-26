@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-module bus_arbiter_tb;
+module round_robin_fairness_tb;
 
     reg clk;
     reg rst;
@@ -14,7 +14,7 @@ module bus_arbiter_tb;
     integer next_owner;
     integer cycle;
 
-    bus_arbiter uut (
+    round_robin_arbiter uut (
         .clk(clk),
         .rst(rst),
         .req(req),
@@ -50,8 +50,8 @@ module bus_arbiter_tb;
 
     initial begin
 
-        $dumpfile("simulation/bus_arbiter.vcd");
-        $dumpvars(0, bus_arbiter_tb);
+        $dumpfile("simulation/round_robin_fairness.vcd");
+        $dumpvars(0, round_robin_fairness_tb);
 
         clk = 0;
         rst = 1;
