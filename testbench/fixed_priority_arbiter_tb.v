@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 
-module bus_arbiter_tb;
+module fixed_priority_arbiter_tb;
 
     reg clk;
     reg rst;
@@ -14,7 +14,7 @@ module bus_arbiter_tb;
     integer expected_device;
     reg [3:0] expected_grant;
 
-    bus_arbiter uut (
+    fixed_priority_arbiter uut (
         .clk(clk),
         .rst(rst),
         .req(req),
@@ -40,8 +40,8 @@ module bus_arbiter_tb;
     endtask
 
     initial begin
-        $dumpfile("simulation/bus_arbiter.vcd");
-        $dumpvars(0, bus_arbiter_tb);
+        $dumpfile("simulation/fixed_priority.vcd");
+        $dumpvars(0, fixed_priority_arbiter_tb);
 
         clk = 0;
         rst = 1;

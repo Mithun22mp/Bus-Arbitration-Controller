@@ -1,4 +1,5 @@
-module bus_arbiter (
+`timescale 1ns/1ps
+module fixed_priority_arbiter (
     input wire clk,
     input wire rst,
     input wire [3:0] req,
