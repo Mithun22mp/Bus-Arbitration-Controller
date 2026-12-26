@@ -1,3 +1,4 @@
+
 `timescale 1ns/1ps
 
 module bus_arbiter_tb;
@@ -22,7 +23,7 @@ module bus_arbiter_tb;
     // Clock generation
     always #5 clk = ~clk;
 
-    // Check expected grant and busy status
+    // Check expected outputs
     task check;
         input [3:0] expected_grant;
         input expected_busy;
@@ -56,51 +57,76 @@ module bus_arbiter_tb;
         #12;
         rst = 0;
 
+        // Test 1: No requests
         @(posedge clk);
         check(4'b0000, 1'b0);
 
-        // Device 1 and Device 3 request together
+        // Test 2: Device 1 has priority over Device 3
         req = 4'b1010;
         @(posedge clk);
         check(4'b0010, 1'b1);
 
-        // Device 1 releases the bus; Device 3 is waiting
+        // Test 3: Device 1 releases bus
         req = 4'b1000;
         @(posedge clk);
         check(4'b0000, 1'b0);
 
-        // Device 3 gets the bus
+        // Test 4: Device 3 gets bus
         @(posedge clk);
         check(4'b1000, 1'b1);
 
-        // Device 0 requests while Device 3 owns the bus
+        // Test 5: Device 0 cannot interrupt Device 3
         req = 4'b1001;
         @(posedge clk);
         check(4'b1000, 1'b1);
 
-        // Device 3 releases the bus
+        // Test 6: Device 3 releases bus
         req = 4'b0001;
         @(posedge clk);
         check(4'b0000, 1'b0);
 
-        // Device 0 gets the bus
+        // Test 7: Device 0 gets bus
         @(posedge clk);
         check(4'b0001, 1'b1);
 
-        // Device 0 releases the bus
+        // Test 8: Device 0 releases bus
         req = 4'b0000;
         @(posedge clk);
         check(4'b0000, 1'b0);
 
-        // Test asynchronous reset
+        // Test 9: Device 2 gets bus
+        req = 4'b0100;
+        @(posedge clk);
+        check(4'b0100, 1'b1);
+
+        // Test 10: Device 2 releases bus
+        req = 4'b0000;
+        @(posedge clk);
+        check(4'b0000, 1'b0);
+
+        // Test 11: Device 2 has priority over Device 3
+        req = 4'b1100;
+        @(posedge clk);
+        check(4'b0100, 1'b1);
+
+        // Test 12: Device 2 releases bus
+        req = 4'b0000;
+        @(posedge clk);
+        check(4'b0000, 1'b0);
+
+        // Test 13: All devices request simultaneously
         req = 4'b1111;
         @(posedge clk);
-        #1;
+        check(4'b0001, 1'b1);
+
+        // Test 14: Asynchronous reset
+        #2;
         rst = 1;
         #1;
         check(4'b0000, 1'b0);
 
         rst = 0;
+        req = 4'b0000;
 
         $display("--------------------------------");
         $display("ALL %0d TESTS PASSED", passed);
